@@ -1,0 +1,5 @@
+<!DOCTYPE html><html><head><script>/* gaeyou guard */(function(){try{var o=(location.ancestorOrigins&&location.ancestorOrigins[0])||document.referrer||"";if(window.top===window.self||!/^https:\/\/(www\.)?gaeyou\.com(\/|$)/.test(o))location.replace("https://gaeyou.com/game/u/?c9g92x4g")}catch(e){location.replace("https://gaeyou.com/game/u/?c9g92x4g")}})()</script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>tap</title>
+<style>body{margin:0;font:18px sans-serif;display:grid;place-items:center;height:100vh;background:#ffe}button{font-size:20px;padding:16px 24px}</style></head>
+<body><div><p id="t">10번 누르면 끝</p><button id="b">눌러!</button></div>
+<script>var n=0,LANG=new URLSearchParams(location.search).get('lang')||'ko';parent.postMessage({gy:'ready'},'*');
+document.getElementById('b').onclick=function(){n++;document.getElementById('t').textContent=n+' / 10';if(n===10){parent.postMessage({gy:'score',score:1234},'*');document.getElementById('t').textContent='끝! 1234점 ('+LANG+')';n=0;}};</script></body></html>
