@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>깨임 연결 시험</title>
+<!-- 깨임 만들기 시험 페이지: 게임 폴더의 index.html 옆에 두고 열면, 깨유처럼 액자(iframe)에 게임을 띄우고 점수 신호를 보여 준다. -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101a3c;color:#fff;font:14px/1.5 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.wrap{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;padding:18px}
+.phone{width:390px;max-width:100%;height:760px;max-height:calc(100vh - 36px);border:10px solid #000;border-radius:34px;overflow:hidden;background:#000;flex:none;resize:both}
+.phone.wide{width:900px;height:600px;border-radius:12px}
+iframe{width:100%;height:100%;border:0;display:block;background:#fff}
+.side{width:340px;max-width:100%}
+h1{font-size:18px;margin:0 0 6px}
+p{margin:0 0 10px;color:#b9c2ea}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+button{font:inherit;font-size:14px;border:1px solid #2b3a78;background:#1a2654;color:#fff;border-radius:10px;padding:8px 12px;cursor:pointer}
+button.on{background:#ff6b9d;border-color:#ff6b9d}
+.log{background:#0c1430;border:1px solid #2b3a78;border-radius:12px;padding:10px;min-height:200px;max-height:380px;overflow:auto;font:12px/1.5 ui-monospace,Menlo,monospace}
+.log div{padding:3px 0;border-bottom:1px solid #1a2654}
+.ok{color:#7dffa8}.bad{color:#ff8a8a}.dim{color:#8a93c0}
+.big{font-size:22px;font-weight:700;margin:6px 0 12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="phone" id="phone"><iframe id="game" sandbox="allow-scripts allow-same-origin" allow="autoplay; fullscreen"></iframe></div>
+  <div class="side">
+    <h1>깨임 연결 시험</h1>
+    <p>깨유에 올리면 이렇게 액자 안에서 열려요. 한 판을 끝까지 해 보고, 아래에 <b>점수 받음</b>이 뜨는지 확인하세요.</p>
+    <div class="big" id="score">점수: 아직 없음</div>
+    <div class="row" id="langs">
+      <button data-l="ko" class="on">한국어</button><button data-l="en">English</button><button data-l="ja">日本語</button>
+    </div>
+    <div class="row">
+      <button id="size">컴퓨터 화면으로</button><button id="reload">다시 열기</button>
+    </div>
+    <div class="row" id="roomRow">
+      <button id="rmOpen">대결 방으로 열기</button><button id="rmStart" disabled>시작(같은 판 123)</button><button id="rmRevive" disabled>다시 일어나기</button><button id="rmEnd" disabled>끝</button>
+    </div>
+    <div class="big" id="live" hidden>대결 점수: 0</div>
+    <div class="log" id="log"></div>
+    <p class="dim" style="margin-top:10px">게임이 안 뜨면 이 폴더에서 <code>python3 -m http.server</code>를 켜고 <code>http://localhost:8000/test.html</code>로 여세요.</p>
+  </div>
+</div>
+<script>
+(function () {
+  var frame = document.getElementById('game'), log = document.getElementById('log'), lang = 'ko', scores = 0;
+  function add(cls, msg) {
+    var d = document.createElement('div');
+    d.className = cls;
+    d.textContent = new Date().toTimeString().slice(0, 8) + '  ' + msg;
+    log.insertBefore(d, log.firstChild);
+  }
+  var room = false;
+  function open() {
+    scores = 0;
+    frame.src = 'index.html?lang=' + lang + (room ? '&room=1' : '');
+    add('dim', '열기: index.html?lang=' + lang + (room ? '&room=1 (친구 대결 방)' : ''));
+    ['rmStart', 'rmRevive', 'rmEnd'].forEach(function (id) { document.getElementById(id).disabled = !room; });
+    document.getElementById('live').hidden = !room;
+  }
+  // 친구 대결 방 시험(agent.md 2-11): 깨유가 보내는 신호를 손으로 보내 본다
+  function send(m) { frame.contentWindow.postMessage(m, '*'); add('dim', '보냄 → ' + JSON.stringify(m)); }
+  document.getElementById('rmOpen').addEventListener('click', function () { room = !room; this.textContent = room ? '보통으로 열기' : '대결 방으로 열기'; open(); });
+  document.getElementById('rmStart').addEventListener('click', function () { send({ gy: 'start', seed: 123 }); });
+  document.getElementById('rmRevive').addEventListener('click', function () { send({ gy: 'revive' }); });
+  document.getElementById('rmEnd').addEventListener('click', function () { send({ gy: 'end' }); });
+  window.addEventListener('message', function (e) {
+    if (e.source !== frame.contentWindow) return;
+    var m = e.data;
+    if (!m || typeof m !== 'object' || typeof m.gy !== 'string') {
+      add('dim', '깨유 신호가 아닌 메시지(무시돼요): ' + JSON.stringify(m).slice(0, 80));
+      return;
+    }
+    if (m.gy === 'ready') return add('ok', '준비 신호 받음 (ready' + (m.room ? ', 대결 방 지원' : '') + ')');
+    if (m.gy === 'live') {
+      if (typeof m.score !== 'number' || !isFinite(m.score) || m.score < 0) return add('bad', '대결 점수 형식이 틀렸어요: ' + JSON.stringify(m.score));
+      document.getElementById('live').textContent = '대결 점수: ' + m.score.toLocaleString();
+      return;
+    }
+    if (m.gy === 'down') return add('ok', '쓰러짐 받음 (down) → 깨유는 3초 뒤 다시 일어나기를 보내요. 위 버튼으로 시험');
+    if (m.gy === 'score' && room) return add('bad', '대결 방에서는 score를 보내지 않아요(live만)');
+    if (m.gy === 'score') {
+      var s = m.score;
+      if (typeof s !== 'number' || !isFinite(s) || s < 0 || Math.floor(s) !== s) {
+        return add('bad', '점수 형식이 틀렸어요: ' + JSON.stringify(s) + ' → 0 이상의 정수여야 해요');
+      }
+      scores++;
+      document.getElementById('score').textContent = '점수: ' + s.toLocaleString();
+      add('ok', '점수 받음: ' + s + (scores > 1 ? '  (이번 판에서 ' + scores + '번째 — 한 판에 한 번만 보내세요. 다시 하기 뒤라면 괜찮아요)' : ''));
+      return;
+    }
+    add('bad', '모르는 신호: ' + m.gy + ' (ready·score·live·down만 써요)');
+  });
+  document.getElementById('langs').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    lang = b.getAttribute('data-l');
+    [].forEach.call(this.children, function (x) { x.classList.toggle('on', x === b); });
+    open();
+  });
+  document.getElementById('size').addEventListener('click', function () {
+    var p = document.getElementById('phone'), w = p.classList.toggle('wide');
+    this.textContent = w ? '휴대폰 화면으로' : '컴퓨터 화면으로';
+  });
+  document.getElementById('reload').addEventListener('click', open);
+  window.addEventListener('error', function (e) { add('bad', '시험 페이지 오류: ' + e.message); });
+  if (location.protocol === 'file:') add('dim', '파일로 바로 열었어요. 그림·소리가 안 뜨면 http.server로 여세요');
+  open();
+})();
+</script>
+</body>
+</html>
